@@ -1,0 +1,12 @@
+# Redirect requests for .html to .php (exclude assets folder)
+RewriteEngine On
+
+# Don't touch requests to assets/ or the .htaccess itself
+RewriteCond %{REQUEST_URI} !^/assets/
+RewriteCond %{REQUEST_URI} !^/\.htaccess$
+
+# Only rewrite if corresponding .php file exists
+RewriteCond %{DOCUMENT_ROOT}/%{REQUEST_URI}\.php -f
+
+# Match URLs ending with .html and redirect to .php
+RewriteRule ^(.+)\.html$ /$1.php [R=301,L]
