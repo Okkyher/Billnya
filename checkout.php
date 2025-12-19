@@ -57,13 +57,18 @@
         <!-- Produk -->
         <div class="mb-3">
           <label class="form-label">Produk yang Dipilih</label>
-          <input type="text" class="form-control" value="Paket All In One" readonly>
+          <select id="productSelect" name="product" class="form-select" required>
+            <option value="">-- Pilih Produk --</option>
+            <option value="billpro" data-price="75000">BillPro — Rp 75.000 / bulan</option>
+            <option value="quopro" data-price="75000">QouPro — Rp 75.000 / bulan</option>
+          </select>
         </div>
 
         <!-- Harga -->
         <div class="mb-3">
           <label class="form-label">Harga</label>
-          <input type="text" class="form-control" value="Rp450.000" readonly>
+          <input type="text" id="priceField" name="price_display" class="form-control" value="" readonly>
+          <input type="hidden" id="priceValue" name="price" value="">
         </div>
 
         <!-- Metode Pembayaran -->
@@ -88,3 +93,31 @@
 </body>
 
 </html>
+
+<script>
+  // Update price display when product changes
+  (function() {
+    const productSelect = document.getElementById('productSelect');
+    const priceField = document.getElementById('priceField');
+    const priceValue = document.getElementById('priceValue');
+
+    if (!productSelect) return;
+
+    function formatRupiah(num) {
+      if (!num) return '';
+      return 'Rp ' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' / bulan';
+    }
+
+    productSelect.addEventListener('change', function() {
+      const opt = productSelect.options[productSelect.selectedIndex];
+      const price = opt ? opt.getAttribute('data-price') : '';
+      if (price) {
+        priceField.value = formatRupiah(price);
+        priceValue.value = price;
+      } else {
+        priceField.value = '';
+        priceValue.value = '';
+      }
+    });
+  })();
+</script>
