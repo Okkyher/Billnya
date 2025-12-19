@@ -15,8 +15,11 @@ function get_current_user_id()
         if ($db) {
             $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
             $stmt->execute([$_SESSION['signin']['user_email']]);
-  }
-  return null;
+            $r = $stmt->fetch();
+            if ($r) return $r['id'];
+        }
+    }
+    return null;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
