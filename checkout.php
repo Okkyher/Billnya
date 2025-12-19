@@ -1,3 +1,69 @@
+<?php
+require_once 'included/config.php';
+require_once 'included/function.php';
+session_start();
+
+$errors = [];
+$success = '';
+
+// Ensure user is logged in or try to resolve user_id from session email
+function get_current_user_id()
+{
+  if (!empty($_SESSION['user_id'])) return $_SESSION['user_id'];
+  if (!empty($_SESSION['user_email'])) {
+    $db = get_db();
+    if ($db) {
+      $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
+      $stmt->execute([$_SESSION['user_email']]);
+      $r = $stmt->fetch();
+      if ($r) return $r['id'];
+    }
+  }
+  return null;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $user_id = get_current_user_id();
+  if (!$user_id) {
+    // require login
+    safe_redirect('login.php');
+    exit;
+  }
+
+  $company_name = trim($_POST['company_name'] ?? '');
+  $full_name = trim($_POST['full_name'] ?? '');
+  $email = trim($_POST['email'] ?? '');
+  $phone = trim($_POST['phone'] ?? '');
+  $product_key = trim($_POST['product'] ?? '');
+  $price = (int) ($_POST['price'] ?? 0);
+  $payment_method = trim($_POST['payment_method'] ?? '');
+
+  if ($product_key === '' || $price <= 0 || $full_name === '' || $email === '' || $phone === '') {
+    $errors[] = 'Mohon lengkapi semua field yang diperlukan.';
+  }
+
+  if (empty($errors)) {
+    $db = get_db();
+    if (!$db) {
+      $errors[] = 'Gagal terhubung ke database.';
+    } else {
+      // map product key to name
+      $product_name = ($product_key === 'billpro') ? 'BillPro' : (($product_key === 'quopro') ? 'QouPro' : $product_key);
+      try {
+        $stmt = $db->prepare('INSERT INTO orders (user_id, product_name, product_key, price, company_name, full_name, email, phone, payment_method, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
+        $stmt->execute([$user_id, $product_name, $product_key, $price, $company_name, $full_name, $email, $phone, $payment_method, 'pending']);
+        $orderId = $db->lastInsertId();
+        $success = 'Pesanan berhasil dibuat. ID pesanan: ' . $orderId;
+      } catch (PDOException $e) {
+        error_log('Checkout save error: ' . $e->getMessage());
+        $errors[] = 'Terjadi kesalahan saat menyimpan pesanan: ' . $e->getMessage();
+      }
+    }
+  }
+}
+
+?>
+
 <!DOCTYPE html>
 <html lang="id">
 
@@ -23,35 +89,42 @@
   <section class="checkout-section py-5 d-flex align-items-center justify-content-center">
     <div class="checkout-card bg-white shadow-lg p-5 rounded-4" style="max-width: 600px; width: 100%;">
       <h3 class="text-center mb-4 fw-bold">Detail Pembelian</h3>
-      <form>
+      <?php if (!empty($errors)): ?>
+        <div class="alert alert-danger">
+          <ul class="mb-0">
+            <?php foreach ($errors as $err): ?>
+              <li><?php echo htmlspecialchars($err); ?></li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endif; ?>
+      <?php if (!empty($success)): ?>
+        <div class="alert alert-success"><?php echo htmlspecialchars($success); ?></div>
+      <?php endif; ?>
+      <form method="post">
         <!-- Nama Perusahaan -->
         <div class="mb-3">
           <label class="form-label">Nama Perusahaan</label>
-          <input type="text" class="form-control" placeholder="Masukkan nama perusahaan" required>
+          <input type="text" name="company_name" class="form-control" placeholder="Masukkan nama perusahaan">
         </div>
 
         <!-- Nama Lengkap -->
         <div class="mb-3">
           <label class="form-label">Nama Lengkap</label>
-          <input type="text" class="form-control" placeholder="Masukkan nama lengkap" required>
+          <input type="text" name="full_name" class="form-control" placeholder="Masukkan nama lengkap" required>
         </div>
 
         <!-- Email -->
         <div class="mb-3">
           <label class="form-label">Email</label>
-          <input type="email" class="form-control" placeholder="Masukkan email aktif" required>
+          <input type="email" name="email" class="form-control" placeholder="Masukkan email aktif" required>
         </div>
 
         <!-- kata sandi -->
-        <div class="mb-3">
-          <label class="form-label">Kata Sandi</label>
-          <input type="email" class="form-control" placeholder="Masukkan kata sandi aktif" required>
-        </div>
-
         <!-- Nomor Telepon -->
         <div class="mb-3">
           <label class="form-label">Nomor Telepon</label>
-          <input type="text" class="form-control" placeholder="Masukkan nomor WhatsApp" required>
+          <input type="text" name="phone" class="form-control" placeholder="Masukkan nomor WhatsApp" required>
         </div>
 
         <!-- Produk -->
@@ -74,7 +147,7 @@
         <!-- Metode Pembayaran -->
         <div class="mb-4">
           <label class="form-label">Metode Pembayaran</label>
-          <select class="form-select" required>
+          <select class="form-select" name="payment_method" required>
             <option value="">-- Pilih Metode --</option>
             <option value="transfer">Transfer Bank</option>
             <option value="ewallet">E-Wallet (OVO, Dana, Gopay)</option>
