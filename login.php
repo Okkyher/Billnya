@@ -1,3 +1,67 @@
+<?php
+require_once 'included/config.php';
+require_once 'included/function.php';
+session_start();
+
+$errors = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  if (isset($_POST['action']) && $_POST['action'] === 'register') {
+    $name = trim($_POST['name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $confirm = $_POST['confirm_password'] ?? '';
+
+    if ($name === '' || $email === '' || $password === '') {
+      $errors[] = 'Semua field harus diisi.';
+    }
+    if ($password !== $confirm) {
+      $errors[] = 'Password dan konfirmasi tidak cocok.';
+    }
+
+    if (empty($errors)) {
+      $db = get_db();
+      if ($db) {
+        $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
+        $stmt->execute([$email]);
+        if ($stmt->fetch()) {
+          $errors[] = 'Email sudah terdaftar.';
+        } else {
+          $hash = password_hash($password, PASSWORD_DEFAULT);
+          $stmt = $db->prepare('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, NOW())');
+          $stmt->execute([$name, $email, $hash]);
+          $_SESSION['user_email'] = $email;
+          safe_redirect('checkout.php');
+        }
+      } else {
+        $errors[] = 'Koneksi database gagal.';
+      }
+    }
+  } elseif (isset($_POST['action']) && $_POST['action'] === 'login') {
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    if ($email === '' || $password === '') {
+      $errors[] = 'Email dan password harus diisi.';
+    } else {
+      $db = get_db();
+      if ($db) {
+        $stmt = $db->prepare('SELECT password_hash FROM users WHERE email = ?');
+        $stmt->execute([$email]);
+        $row = $stmt->fetch();
+        if ($row && password_verify($password, $row['password_hash'])) {
+          $_SESSION['user_email'] = $email;
+          safe_redirect('checkout.php');
+        } else {
+          $errors[] = 'Kredensial tidak valid.';
+        }
+      } else {
+        $errors[] = 'Koneksi database gagal.';
+      }
+    }
+  }
+}
+
+?>
+
 <!DOCTYPE html>
 <html lang="id">
 
@@ -11,6 +75,18 @@
 </head>
 
 <body class="login-page">
+
+<?php if (!empty($errors)): ?>
+  <div class="container mt-4">
+    <div class="alert alert-danger">
+      <ul class="mb-0">
+        <?php foreach ($errors as $err): ?>
+          <li><?php echo htmlspecialchars($err); ?></li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  </div>
+<?php endif; ?>
 
   <!-- Background Animation -->
   <div class="background-animation">
@@ -39,17 +115,18 @@
       <!-- ================= LOGIN FORM ================= -->
       <div id="loginFormSection">
         <h3 class="text-center mb-4">Masuk ke <span class="brand-highlight">Billnya</span></h3>
-        <form id="loginForm">
+        <form id="loginForm" method="post">
+          <input type="hidden" name="action" value="login">
           <div class="mb-3 form-floating">
             <input type="text" class="form-control" id="loginUsername" placeholder="Masukkan username" required>
             <label for="loginUsername"><i class="fas fa-user me-2"></i>Username</label>
           </div>
           <div class="mb-3 form-floating">
-            <input type="text" class="form-control" id="loginEmail" placeholder="Masukkan email" required>
+            <input type="text" class="form-control" id="loginEmail" name="email" placeholder="Masukkan email" required>
             <label for="loginEmail"><i class="fas fa-user me-2"></i>Email</label>
           </div>
           <div class="mb-3 form-floating">
-            <input type="password" class="form-control" id="loginPassword" placeholder="Masukkan password" required>
+            <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Masukkan password" required>
             <label for="loginPassword"><i class="fas fa-lock me-2"></i>Password</label>
           </div>
 
@@ -76,21 +153,22 @@
       <!-- ================= REGISTER FORM ================= -->
       <div id="registerFormSection" class="d-none">
         <h3 class="text-center mb-4">Daftar <span class="brand-highlight">Gratis</span></h3>
-        <form id="registerForm">
+        <form id="registerForm" method="post">
+          <input type="hidden" name="action" value="register">
           <div class="mb-3 form-floating">
-            <input type="text" class="form-control" id="regName" placeholder="Nama Lengkap" required>
+            <input type="text" class="form-control" id="regName" name="name" placeholder="Nama Lengkap" required>
             <label for="regName"><i class="fas fa-user me-2"></i>Nama Lengkap</label>
           </div>
           <div class="mb-3 form-floating">
-            <input type="email" class="form-control" id="regEmail" placeholder="Email" required>
+            <input type="email" class="form-control" id="regEmail" name="email" placeholder="Email" required>
             <label for="regEmail"><i class="fas fa-envelope me-2"></i>Email</label>
           </div>
           <div class="mb-3 form-floating">
-            <input type="password" class="form-control" id="regPassword" placeholder="Password" required>
+            <input type="password" class="form-control" id="regPassword" name="password" placeholder="Password" required>
             <label for="regPassword"><i class="fas fa-lock me-2"></i>Password</label>
           </div>
           <div class="mb-3 form-floating">
-            <input type="password" class="form-control" id="regConfirmPassword" placeholder="Konfirmasi password" required>
+            <input type="password" class="form-control" id="regConfirmPassword" name="confirm_password" placeholder="Konfirmasi password" required>
             <label for="regConfirmPassword"><i class="fas fa-lock me-2"></i>Konfirmasi Password</label>
           </div>
           <div class="mb-3 form-check">
@@ -139,17 +217,7 @@
       loginSection.classList.remove('d-none');
     });
 
-    // Setelah login sukses → arahkan ke checkout.php
-    document.getElementById("loginForm").addEventListener("submit", function(e) {
-      e.preventDefault();
-      window.location.href = "checkout.php";
-    });
-
-    // Setelah daftar sukses → arahkan ke checkout.php
-    document.getElementById("registerForm").addEventListener("submit", function(e) {
-      e.preventDefault();
-      window.location.href = "checkout.php";
-    });
+    // Form submission is handled server-side; JS prevents were removed to allow POST requests.
   </script>
   <script src="assets/js/login.js"></script>
 </body>
