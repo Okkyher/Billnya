@@ -21,19 +21,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($errors)) {
       $db = get_db();
       if ($db) {
-        $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
-        $stmt->execute([$email]);
-        if ($stmt->fetch()) {
-          $errors[] = 'Email sudah terdaftar.';
-        } else {
-          $hash = password_hash($password, PASSWORD_DEFAULT);
-          $stmt = $db->prepare('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, NOW())');
-          $stmt->execute([$name, $email, $hash]);
-          $_SESSION['user_email'] = $email;
-          safe_redirect('checkout.php');
+        try {
+          $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
+          $stmt->execute([$email]);
+          if ($stmt->fetch()) {
+            $errors[] = 'Email sudah terdaftar.';
+          } else {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $db->prepare('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, NOW())');
+            $stmt->execute([$name, $email, $hash]);
+            $_SESSION['user_email'] = $email;
+            $_SESSION['user_name'] = $name;
+            safe_redirect('dashboard.php');
+          }
+        } catch (PDOException $e) {
+          error_log('Register error: ' . $e->getMessage());
+          $errors[] = 'Terjadi kesalahan database: ' . $e->getMessage();
         }
       } else {
-        $errors[] = 'Koneksi database gagal.';
+        $errors[] = 'Koneksi database gagal. Pastikan database "billnya" sudah dibuat.';
       }
     }
   } elseif (isset($_POST['action']) && $_POST['action'] === 'login') {
@@ -44,17 +50,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
       $db = get_db();
       if ($db) {
-        $stmt = $db->prepare('SELECT password_hash FROM users WHERE email = ?');
-        $stmt->execute([$email]);
-        $row = $stmt->fetch();
-        if ($row && password_verify($password, $row['password_hash'])) {
-          $_SESSION['user_email'] = $email;
-          safe_redirect('checkout.php');
-        } else {
-          $errors[] = 'Kredensial tidak valid.';
+        try {
+          $stmt = $db->prepare('SELECT id, name, password_hash FROM users WHERE email = ?');
+          $stmt->execute([$email]);
+          $row = $stmt->fetch();
+          if ($row && password_verify($password, $row['password_hash'])) {
+            $_SESSION['user_id'] = $row['id'];
+            $_SESSION['user_email'] = $email;
+            $_SESSION['user_name'] = $row['name'];
+            safe_redirect('dashboard.php');
+          } else {
+            $errors[] = 'Email atau password salah.';
+          }
+        } catch (PDOException $e) {
+          error_log('Login error: ' . $e->getMessage());
+          $errors[] = 'Terjadi kesalahan database: ' . $e->getMessage();
         }
       } else {
-        $errors[] = 'Koneksi database gagal.';
+        $errors[] = 'Koneksi database gagal. Pastikan database "billnya" sudah dibuat.';
       }
     }
   }
@@ -76,17 +89,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <body class="login-page">
 
-<?php if (!empty($errors)): ?>
-  <div class="container mt-4">
-    <div class="alert alert-danger">
-      <ul class="mb-0">
-        <?php foreach ($errors as $err): ?>
-          <li><?php echo htmlspecialchars($err); ?></li>
-        <?php endforeach; ?>
-      </ul>
+  <?php if (!empty($errors)): ?>
+    <div class="container mt-4">
+      <div class="alert alert-danger">
+        <ul class="mb-0">
+          <?php foreach ($errors as $err): ?>
+            <li><?php echo htmlspecialchars($err); ?></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
     </div>
-  </div>
-<?php endif; ?>
+  <?php endif; ?>
 
   <!-- Background Animation -->
   <div class="background-animation">
@@ -117,10 +130,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h3 class="text-center mb-4">Masuk ke <span class="brand-highlight">Billnya</span></h3>
         <form id="loginForm" method="post">
           <input type="hidden" name="action" value="login">
-          <div class="mb-3 form-floating">
-            <input type="text" class="form-control" id="loginUsername" placeholder="Masukkan username" required>
-            <label for="loginUsername"><i class="fas fa-user me-2"></i>Username</label>
-          </div>
           <div class="mb-3 form-floating">
             <input type="text" class="form-control" id="loginEmail" name="email" placeholder="Masukkan email" required>
             <label for="loginEmail"><i class="fas fa-user me-2"></i>Email</label>
@@ -219,7 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Form submission is handled server-side; JS prevents were removed to allow POST requests.
   </script>
-  <script src="assets/js/login.js"></script>
+
 </body>
 
 </html>
