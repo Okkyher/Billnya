@@ -1,8 +1,8 @@
 <?php
 // fragment: dashboard content to be included between header and footer
-// expects session already started and `$_SESSION['user_name']` / `$_SESSION['user_email']` available
-$user_name = $_SESSION['user_name'] ?? '';
-$user_email = $_SESSION['user_email'] ?? '';
+// expects session already started and `$_SESSION['signin']['user_name']` / `$_SESSION['signin']['user_email']` available
+$user_name = $_SESSION['signin']['user_name'] ?? '';
+$user_email = $_SESSION['signin']['user_email'] ?? '';
 ?>
 
 <section class="py-5">

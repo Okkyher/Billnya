@@ -30,9 +30,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $db->prepare('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, NOW())');
             $stmt->execute([$name, $email, $hash]);
-            $_SESSION['user_email'] = $email;
-            $_SESSION['user_name'] = $name;
-            safe_redirect('dashboard.php');
+            $userId = $db->lastInsertId();
+            $_SESSION['signin']['user_id'] = $userId;
+            $_SESSION['signin']['user_email'] = $email;
+            $_SESSION['signin']['user_name'] = $name;
+            safe_redirect('./');
           }
         } catch (PDOException $e) {
           error_log('Register error: ' . $e->getMessage());
@@ -55,10 +57,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $stmt->execute([$email]);
           $row = $stmt->fetch();
           if ($row && password_verify($password, $row['password_hash'])) {
-            $_SESSION['user_id'] = $row['id'];
-            $_SESSION['user_email'] = $email;
-            $_SESSION['user_name'] = $row['name'];
-            safe_redirect('dashboard.php');
+            $_SESSION['signin']['user_id'] = $row['id'];
+            $_SESSION['signin']['user_email'] = $email;
+            $_SESSION['signin']['user_name'] = $row['name'];
+            safe_redirect('./');
           } else {
             $errors[] = 'Email atau password salah.';
           }

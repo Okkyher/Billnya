@@ -2,7 +2,7 @@
 session_start();
 require_once 'interface/header.php';
 
-if (!empty($_SESSION['user_id']) || !empty($_SESSION['user_email'])) {
+if (!empty($_SESSION['signin']['user_id']) || !empty($_SESSION['signin']['user_email'])) {
   require_once 'interface/dashboard.php';
 } else {
   require_once 'interface/beranda.php';

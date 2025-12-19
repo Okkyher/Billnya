@@ -9,15 +9,12 @@ $success = '';
 // Ensure user is logged in or try to resolve user_id from session email
 function get_current_user_id()
 {
-  if (!empty($_SESSION['user_id'])) return $_SESSION['user_id'];
-  if (!empty($_SESSION['user_email'])) {
-    $db = get_db();
-    if ($db) {
-      $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
-      $stmt->execute([$_SESSION['user_email']]);
-      $r = $stmt->fetch();
-      if ($r) return $r['id'];
-    }
+    if (!empty($_SESSION['signin']['user_id'])) return $_SESSION['signin']['user_id'];
+    if (!empty($_SESSION['signin']['user_email'])) {
+        $db = get_db();
+        if ($db) {
+            $stmt = $db->prepare('SELECT id FROM users WHERE email = ?');
+            $stmt->execute([$_SESSION['signin']['user_email']]);
   }
   return null;
 }
